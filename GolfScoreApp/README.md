@@ -14,7 +14,7 @@ It uses HTML, CSS, and JavaScript (no backend)** with localStorage for persisten
 - Saves progress in localStorage
 - Mobile-friendly layout
 
----
+
 
 ##  How to Run Locally
 
