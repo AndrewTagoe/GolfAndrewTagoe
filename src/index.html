@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Golf Score Tracker</title>
+  <style>
+    :root {
+      --primary: #2e8b57;
+      --secondary: #1e5631;
+      --accent: #cce5cc;
+      --bg: #f9f9f9;
+      --text: #222;
+      --white: #fff;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: "Poppins", sans-serif;
+      transition: all 0.2s ease;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    h1 {
+      color: var(--secondary);
+      margin-bottom: 0.5rem;
+      text-align: center;
+    }
+
+    .card {
+      background: var(--white);
+      border-radius: 1rem;
+      box-shadow: 0 6px 15px rgba(0, 0, 0, 0.1);
+      padding: 1.5rem;
+      width: 100%;
+      max-width: 600px;
+      margin-top: 1rem;
+    }
+
+    select, input, button {
+      width: 100%;
+      padding: 0.8rem;
+      border: 1px solid #ccc;
+      border-radius: 0.5rem;
+      font-size: 1rem;
+      margin-top: 0.75rem;
+    }
+
+    button {
+      background: var(--primary);
+      color: var(--white);
+      border: none;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--secondary);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+      text-align: center;
+    }
+
+    th, td {
+      border: 1px solid #ddd;
+      padding: 0.6rem;
+    }
+
+    th {
+      background: var(--secondary);
+      color: var(--white);
+    }
+
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 1rem;
+    }
+
+    .controls button {
+      flex: 1;
+      margin: 0.25rem;
+      background: var(--secondary);
+    }
+
+    .fade-in {
+      animation: fadeIn 0.4s ease-in;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 600px) {
+      th, td { font-size: 0.85rem; padding: 0.4rem; }
+      button { font-size: 0.9rem; }
+    }
+
+    /* Numeric keypad modal */
+    .keypad {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--white);
+      border-top: 2px solid var(--primary);
+      display: none;
+      padding: 1rem;
+      box-shadow: 0 -4px 10px rgba(0, 0, 0, 0.2);
+    }
+
+    .keypad-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+    }
+
+    .keypad button {
+      font-size: 1.2rem;
+      padding: 1rem;
+      background: var(--accent);
+      color: var(--text);
+    }
+
+    .keypad button.ok {
+      background: var(--primary);
+      color: var(--white);
+    }
+
+    .keypad button.clear {
+      background: #ff5555;
+      color: var(--white);
+    }
+  </style>
+</head>
+<body>
+  <h1>🏌️ Golf Score Tracker</h1>
+
+  <div class="card fade-in" id="setupScreen">
+    <label>Number of Holes:</label>
+    <select id="holeCount">
+      <option value="9">9 Holes</option>
+      <option value="18">18 Holes</option>
+    </select>
+
+    <label>Number of Players (1–4):</label>
+    <input type="number" id="playerCount" min="1" max="4" value="2" />
+
+    <button onclick="startGame()">Start Game</button>
+  </div>
+
+  <div class="card fade-in" id="scoreScreen" style="display:none;">
+    <table id="scoreTable"></table>
+    <div class="controls">
+      <button onclick="undoLast()">Undo</button>
+      <button onclick="clearAll()">Clear</button>
+      <button onclick="resetGame()">Reset</button>
+    </div>
+  </div>
+
+  <!-- Numeric Keypad Modal -->
+  <div class="keypad" id="keypad">
+    <div class="keypad-grid">
+      <button onclick="keypadInput(1)">1</button>
+      <button onclick="keypadInput(2)">2</button>
+      <button onclick="keypadInput(3)">3</button>
+      <button onclick="keypadInput(4)">4</button>
+      <button onclick="keypadInput(5)">5</button>
+      <button onclick="keypadInput(6)">6</button>
+      <button onclick="keypadInput(7)">7</button>
+      <button onclick="keypadInput(8)">8</button>
+      <button onclick="keypadInput(9)">9</button>
+      <button onclick="keypadInput(0)">0</button>
+      <button class="clear" onclick="keypadClear()">C</button>
+      <button class="ok" onclick="keypadClose()">OK</button>
+    </div>
+  </div>
+
+  <script>
+    let scoreData = [];
+    let historyStack = [];
+    let activeCell = null;
+    let keypadValue = "";
+
+    function startGame() {
+      const holes = parseInt(document.getElementById("holeCount").value);
+      const players = parseInt(document.getElementById("playerCount").value);
+
+      scoreData = Array(players).fill().map(() => Array(holes).fill(0));
+      historyStack = [];
+
+      document.getElementById("setupScreen").style.display = "none";
+      document.getElementById("scoreScreen").style.display = "block";
+
+      renderTable(players, holes);
+      saveGame();
+    }
+
+    function renderTable(players, holes) {
+      const table = document.getElementById("scoreTable");
+      let html = "<tr><th>Hole</th>";
+      for (let p = 0; p < players; p++) html += `<th>Player ${p+1}</th>`;
+      html += "</tr>";
+
+      for (let h = 0; h < holes; h++) {
+        html += `<tr><td>${h+1}</td>`;
+        for (let p = 0; p < players; p++) {
+          const val = scoreData[p][h] || "";
+          html += `<td onclick='openKeypad(${p}, ${h})'>${val}</td>`;
+        }
+        html += "</tr>";
+      }
+
+      html += `<tr><th>Total</th>`;
+      for (let p = 0; p < players; p++) {
+        const total = scoreData[p].reduce((a,b)=>a+(parseInt(b)||0),0);
+        html += `<th>${total}</th>`;
+      }
+      html += "</tr>";
+
+      table.innerHTML = html;
+    }
+
+    function openKeypad(player, hole) {
+      activeCell = { player, hole };
+      keypadValue = "";
+      document.getElementById("keypad").style.display = "block";
+    }
+
+    function keypadInput(num) {
+      keypadValue += num;
+    }
+
+    function keypadClear() {
+      keypadValue = "";
+    }
+
+    function keypadClose() {
+      if (activeCell) {
+        const val = parseInt(keypadValue) || 0;
+        historyStack.push(JSON.parse(JSON.stringify(scoreData)));
+        scoreData[activeCell.player][activeCell.hole] = val;
+        renderTable(scoreData.length, scoreData[0].length);
+        saveGame();
+      }
+      document.getElementById("keypad").style.display = "none";
+    }
+
+    function undoLast() {
+      if (historyStack.length > 0) {
+        scoreData = historyStack.pop();
+        renderTable(scoreData.length, scoreData[0].length);
+        saveGame();
+      }
+    }
+
+    function clearAll() {
+      if (confirm("Clear all scores?")) {
+        scoreData = scoreData.map(row => row.map(() => 0));
+        renderTable(scoreData.length, scoreData[0].length);
+        saveGame();
+      }
+    }
+
+    function resetGame() {
+      if (confirm("Reset game setup?")) {
+        localStorage.removeItem("golfScores");
+        location.reload();
+      }
+    }
+
+    function saveGame() {
+      localStorage.setItem("golfScores", JSON.stringify(scoreData));
+    }
+
+    function loadGame() {
+      const data = JSON.parse(localStorage.getItem("golfScores"));
+      if (data) {
+        scoreData = data;
+        document.getElementById("setupScreen").style.display = "none";
+        document.getElementById("scoreScreen").style.display = "block";
+        renderTable(scoreData.length, scoreData[0].length);
+      }
+    }
+
+    loadGame();
+  </script>
+</body>
+</html>
+
